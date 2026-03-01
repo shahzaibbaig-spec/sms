@@ -1,11 +1,282 @@
-@import 'tailwindcss';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
-
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+[x-cloak] {
+    display: none !important;
 }
+
+.sms-body {
+    background-color: var(--section-bg-color, #f0f8ff);
+}
+
+.sms-shell {
+    display: flex;
+    min-height: 100vh;
+    position: relative;
+}
+
+.sms-sidebar {
+    background: linear-gradient(160deg, #17263a 0%, #23395d 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    inset: 0 auto 0 0;
+    overflow-y: auto;
+    padding: 1rem;
+    position: fixed;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    width: 280px;
+    z-index: 40;
+}
+
+.sms-sidebar-open {
+    transform: translateX(0);
+}
+
+.sms-sidebar-brand-row {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+}
+
+.sms-sidebar-brand {
+    align-items: center;
+    color: #ffffff;
+    display: inline-flex;
+    font-weight: 600;
+    gap: 0.65rem;
+}
+
+.sms-sidebar-brand:hover {
+    color: #ffffff;
+}
+
+.sms-brand-mark {
+    align-items: center;
+    background: #e76f51;
+    border-radius: 0.7rem;
+    display: inline-flex;
+    font-size: 0.76rem;
+    font-weight: 700;
+    height: 2rem;
+    justify-content: center;
+    width: 2rem;
+}
+
+.sms-brand-copy {
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+}
+
+.sms-sidebar-mobile-close {
+    background: rgba(255, 255, 255, 0.1);
+    border: 0;
+    border-radius: 999px;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 1.35rem;
+    height: 2rem;
+    line-height: 1;
+    width: 2rem;
+}
+
+.sms-user-block {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.75rem;
+    margin-top: 1rem;
+    padding: 0.75rem;
+}
+
+.sms-user-name {
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.sms-user-role {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    margin: 0.3rem 0 0;
+}
+
+.sms-side-nav {
+    display: grid;
+    gap: 0.85rem;
+    margin-top: 1rem;
+}
+
+.sms-side-group-toggle {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.75rem;
+    color: #ffffff;
+    cursor: pointer;
+    display: flex;
+    font-size: 0.9rem;
+    font-weight: 600;
+    justify-content: space-between;
+    padding: 0.7rem 0.8rem;
+    width: 100%;
+}
+
+.sms-side-group-toggle:hover,
+.sms-side-group-toggle.is-active {
+    background: rgba(233, 196, 106, 0.2);
+    border-color: rgba(233, 196, 106, 0.55);
+}
+
+.sms-side-group-arrow {
+    font-size: 0.8rem;
+    transition: transform 0.2s ease;
+}
+
+.sms-side-group-arrow.is-open {
+    transform: rotate(180deg);
+}
+
+.sms-side-group-panel {
+    padding-top: 0.5rem;
+}
+
+.sms-side-link {
+    border-radius: 0.6rem;
+    color: rgba(255, 255, 255, 0.9);
+    display: block;
+    font-size: 0.87rem;
+    font-weight: 500;
+    margin-top: 0.35rem;
+    padding: 0.55rem 0.75rem;
+}
+
+.sms-side-link:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+.sms-side-link.is-active {
+    background: #e76f51;
+    color: #ffffff;
+}
+
+.sms-sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.13);
+    margin-top: auto;
+    padding-top: 0.9rem;
+}
+
+.sms-side-footer-link {
+    border-radius: 0.65rem;
+    color: #ffffff;
+    display: block;
+    font-size: 0.87rem;
+    font-weight: 600;
+    margin-top: 0.45rem;
+    padding: 0.55rem 0.75rem;
+}
+
+.sms-side-footer-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.sms-side-footer-link.is-active {
+    background: rgba(233, 196, 106, 0.25);
+}
+
+.sms-side-logout-btn {
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+}
+
+.sms-main-column {
+    margin-left: 0;
+    min-width: 0;
+    width: 100%;
+}
+
+.sms-main-topbar {
+    align-items: center;
+    background: #ffffff;
+    border-bottom: 1px solid #e8eef6;
+    display: flex;
+    min-height: 4rem;
+    padding: 0 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.sms-mobile-menu-button {
+    align-items: center;
+    background: #e76f51;
+    border: 0;
+    border-radius: 0.6rem;
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 0.88rem;
+    font-weight: 600;
+    gap: 0.45rem;
+    padding: 0.55rem 0.8rem;
+}
+
+.sms-page-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e8eef6;
+}
+
+.sms-page-header-inner {
+    margin: 0 auto;
+    max-width: 90rem;
+    padding: 1rem;
+}
+
+.sms-page-main {
+    padding: 1rem;
+}
+
+.sms-mobile-overlay {
+    background: rgba(2, 12, 27, 0.58);
+    inset: 0;
+    position: fixed;
+    z-index: 30;
+}
+
+@media (min-width: 640px) {
+    .sms-page-header-inner,
+    .sms-page-main {
+        padding: 1.4rem 1.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .sms-sidebar {
+        transform: translateX(0);
+    }
+
+    .sms-sidebar-mobile-close,
+    .sms-mobile-menu-button,
+    .sms-mobile-overlay {
+        display: none !important;
+    }
+
+    .sms-main-column {
+        margin-left: 280px;
+    }
+
+    .sms-main-topbar {
+        display: none;
+    }
+}
+
+
