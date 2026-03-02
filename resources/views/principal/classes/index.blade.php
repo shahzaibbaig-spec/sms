@@ -57,6 +57,51 @@
                 </div>
             </div>
 
+            <div class="bg-white shadow rounded p-6">
+                <h3 class="text-lg font-semibold mb-2">Teacher Role Assignment</h3>
+                <p class="text-sm text-gray-600 mb-4">
+                    Assign a teacher as class teacher for morning attendance, subject teacher for lessons, or both roles together.
+                </p>
+                <form method="POST" action="{{ route('principal.classes.role-assignments.store') }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    @csrf
+                    <select name="teacher_id" class="rounded border-gray-300" required>
+                        <option value="">Teacher</option>
+                        @foreach ($teachers as $teacher)
+                            <option value="{{ $teacher->id }}">{{ $teacher->user->name }} ({{ $teacher->employee_id }})</option>
+                        @endforeach
+                    </select>
+                    <select name="academic_class_id" class="rounded border-gray-300" required>
+                        <option value="">Class</option>
+                        @foreach ($academicClasses as $academicClass)
+                            <option value="{{ $academicClass->id }}">{{ $academicClass->name }}</option>
+                        @endforeach
+                    </select>
+                    <select name="section_id" class="rounded border-gray-300" required>
+                        <option value="">Section</option>
+                        @foreach ($sections as $section)
+                            <option value="{{ $section->id }}">{{ $section->academicClass->name }} - {{ $section->name }}</option>
+                        @endforeach
+                    </select>
+                    <select name="subject_id" class="rounded border-gray-300 md:col-span-2 xl:col-span-1">
+                        <option value="">Subject (required only for subject role)</option>
+                        @foreach ($subjects as $subject)
+                            <option value="{{ $subject->id }}">{{ $subject->name }} ({{ $subject->schoolClass->name }} {{ $subject->schoolClass->section }})</option>
+                        @endforeach
+                    </select>
+                    <label class="flex items-center gap-2 rounded border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                        <input type="checkbox" name="assign_as_class_teacher" value="1" class="rounded border-gray-300 text-indigo-600">
+                        Class teacher (morning attendance)
+                    </label>
+                    <label class="flex items-center gap-2 rounded border border-gray-200 px-3 py-2 text-sm text-gray-700">
+                        <input type="checkbox" name="assign_as_subject_teacher" value="1" class="rounded border-gray-300 text-indigo-600">
+                        Subject teacher
+                    </label>
+                    <div class="md:col-span-2 xl:col-span-3">
+                        <button class="px-4 py-2 bg-indigo-600 text-white rounded">Save Teacher Roles</button>
+                    </div>
+                </form>
+            </div>
+
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div class="bg-white shadow rounded p-6">
                     <h3 class="text-lg font-semibold mb-4">Assign Teacher to Subject</h3>

@@ -13,6 +13,7 @@ use App\Models\TeacherAssignment;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ClassController extends Controller
@@ -164,6 +165,107 @@ class ClassController extends Controller
         );
 
         return back()->with('status', 'Class teacher assigned successfully.');
+    }
+
+    public function storeRoleAssignment(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'teacher_id' => ['required', 'exists:teachers,id'],
+            'academic_class_id' => ['required', 'exists:academic_classes,id'],
+            'section_id' => ['required', 'exists:sections,id'],
+            'subject_id' => ['nullable', 'exists:subjects,id'],
+            'assign_as_class_teacher' => ['nullable', 'boolean'],
+            'assign_as_subject_teacher' => ['nullable', 'boolean'],
+        ]);
+
+        $assignAsClassTeacher = $request->boolean('assign_as_class_teacher');
+        $assignAsSubjectTeacher = $request->boolean('assign_as_subject_teacher');
+
+        if (! $assignAsClassTeacher && ! $assignAsSubjectTeacher) {
+            throw ValidationException::withMessages([
+                'assign_as_class_teacher' => 'Select at least one role to assign.',
+            ]);
+        }
+
+        $academicClassId = (int) $validated['academic_class_id'];
+        $sectionId = (int) $validated['section_id'];
+        $teacherId = (int) $validated['teacher_id'];
+        $subjectId = isset($validated['subject_id']) ? (int) $validated['subject_id'] : null;
+
+        $section = Section::query()
+            ->select(['id', 'academic_class_id'])
+            ->findOrFail($sectionId);
+
+        if ((int) $section->academic_class_id !== $academicClassId) {
+            throw ValidationException::withMessages([
+                'section_id' => 'Selected section does not belong to selected class.',
+            ]);
+        }
+
+        if ($assignAsSubjectTeacher && $subjectId === null) {
+            throw ValidationException::withMessages([
+                'subject_id' => 'Select a subject for subject teacher assignment.',
+            ]);
+        }
+
+        if ($assignAsSubjectTeacher && $subjectId !== null) {
+            $subject = Subject::query()
+                ->select(['id', 'school_class_id'])
+                ->findOrFail($subjectId);
+
+            $belongsToClassSection = SchoolClass::query()
+                ->whereKey($subject->school_class_id)
+                ->where('academic_class_id', $academicClassId)
+                ->where('section_id', $sectionId)
+                ->exists();
+
+            if (! $belongsToClassSection) {
+                throw ValidationException::withMessages([
+                    'subject_id' => 'Selected subject does not belong to selected class/section.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use (
+            $assignAsClassTeacher,
+            $assignAsSubjectTeacher,
+            $teacherId,
+            $academicClassId,
+            $sectionId,
+            $subjectId
+        ): void {
+            if ($assignAsClassTeacher) {
+                ClassTeacher::updateOrCreate(
+                    [
+                        'academic_class_id' => $academicClassId,
+                        'section_id' => $sectionId,
+                    ],
+                    [
+                        'teacher_id' => $teacherId,
+                    ]
+                );
+            }
+
+            if ($assignAsSubjectTeacher && $subjectId !== null) {
+                TeacherAssignment::updateOrCreate(
+                    [
+                        'teacher_id' => $teacherId,
+                        'academic_class_id' => $academicClassId,
+                        'section_id' => $sectionId,
+                        'subject_id' => $subjectId,
+                    ],
+                    []
+                );
+            }
+        });
+
+        $status = match (true) {
+            $assignAsClassTeacher && $assignAsSubjectTeacher => 'Teacher assigned as class teacher (morning attendance) and subject teacher.',
+            $assignAsClassTeacher => 'Teacher assigned as class teacher for morning attendance.',
+            default => 'Teacher assigned as subject teacher.',
+        };
+
+        return back()->with('status', $status);
     }
 
     public function destroy(SchoolClass $schoolClass): RedirectResponse

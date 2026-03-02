@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AttendanceRecord extends Model
 {
@@ -12,7 +13,16 @@ class AttendanceRecord extends Model
         'student_id',
         'status',
         'remarks',
+        'marked_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'marked_at' => 'datetime',
+            'status' => 'string',
+        ];
+    }
 
     public function attendanceSession(): BelongsTo
     {
@@ -22,5 +32,10 @@ class AttendanceRecord extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AttendanceAuditLog::class);
     }
 }

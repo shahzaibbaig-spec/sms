@@ -30,6 +30,11 @@ class Subject extends Model
         return $this->hasMany(Mark::class);
     }
 
+    public function attendanceSessions(): HasMany
+    {
+        return $this->hasMany(AttendanceSession::class);
+    }
+
     public function teacherAssignments(): HasMany
     {
         return $this->hasMany(TeacherAssignment::class);
@@ -38,5 +43,15 @@ class Subject extends Model
     public function examSubjects(): HasMany
     {
         return $this->hasMany(ExamSubject::class);
+    }
+
+    public function reportCardSubjects(): HasMany
+    {
+        return $this->hasMany(ReportCardSubject::class);
+    }
+
+    public function timetableSlots(): HasMany
+    {
+        return $this->hasMany(TimetableSlot::class);
     }
 }

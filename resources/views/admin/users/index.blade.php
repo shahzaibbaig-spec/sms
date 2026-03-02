@@ -20,7 +20,14 @@
             @endif
 
             <div class="bg-white shadow rounded p-6">
-                <h3 class="text-lg font-semibold mb-4">Create User</h3>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold">Create User</h3>
+                    @can('roles.manage')
+                        <a href="{{ route('admin.users.permissions.matrix') }}" class="px-3 py-2 bg-slate-900 text-white rounded text-xs">
+                            Open RBAC Matrix
+                        </a>
+                    @endcan
+                </div>
                 <form method="POST" action="{{ route('admin.users.store') }}" class="grid grid-cols-1 md:grid-cols-6 gap-4">
                     @csrf
                     <input type="text" name="name" placeholder="Name" class="rounded border-gray-300" required>

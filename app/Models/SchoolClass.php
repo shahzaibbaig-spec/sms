@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SchoolClass extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'academic_class_id',
         'section_id',
@@ -46,8 +49,23 @@ class SchoolClass extends Model
         return $this->hasMany(StudentAttendance::class);
     }
 
+    public function attendanceSessions(): HasMany
+    {
+        return $this->hasMany(AttendanceSession::class, 'class_id');
+    }
+
     public function marks(): HasMany
     {
         return $this->hasMany(Mark::class);
+    }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class, 'class_id');
+    }
+
+    public function reportCards(): HasMany
+    {
+        return $this->hasMany(ReportCard::class, 'class_id');
     }
 }

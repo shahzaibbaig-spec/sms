@@ -20,32 +20,31 @@
         <!-- Template CSS from attached file -->
         <link rel="stylesheet" href="{{ asset('templatemo/css/templatemo-ebook-landing.css') }}">
     </head>
-    <body class="font-sans antialiased sms-body">
-        <div x-data="{ sidebarOpen: false }" class="sms-shell min-h-screen">
-            @include('layouts.navigation')
+    <body class="min-h-screen bg-slate-100 font-sans antialiased text-slate-900">
+        <div x-data="{ sidebarOpen: false }" class="min-h-screen">
+            <x-sidebar />
 
-            <div class="sms-main-column">
-                <header class="sms-main-topbar">
-                    <button type="button" class="sms-mobile-menu-button" @click="sidebarOpen = !sidebarOpen">
-                        <span aria-hidden="true">&#9776;</span>
-                        <span class="sms-button-label">Menu</span>
-                    </button>
-                </header>
+            <div class="min-h-screen lg:pl-72">
+                <x-topbar />
 
                 @isset($header)
-                    <header class="sms-page-header">
-                        <div class="sms-page-header-inner">
+                    <header class="border-b border-slate-200 bg-white">
+                        <div class="px-4 py-4 sm:px-6 lg:px-8">
                             {{ $header }}
                         </div>
                     </header>
                 @endisset
 
-                <main class="sms-page-main">
+                <main class="px-4 py-6 sm:px-6 lg:px-8">
                     {{ $slot }}
                 </main>
             </div>
 
-            <div class="sms-mobile-overlay" x-cloak x-show="sidebarOpen" @click="sidebarOpen = false"></div>
+            <div x-cloak
+                 x-show="sidebarOpen"
+                 x-transition.opacity
+                 class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+                 @click="sidebarOpen = false"></div>
         </div>
     </body>
 </html>

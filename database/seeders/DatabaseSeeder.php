@@ -541,5 +541,12 @@ class DatabaseSeeder extends Seeder
 
             $admin->touch();
         });
+
+        $this->call([
+            SisRolePermissionSeeder::class,
+            SisDemoSeeder::class,
+            SISPermissionSeeder::class,
+            MasterPermissionSeeder::class,
+        ]);
     }
 }

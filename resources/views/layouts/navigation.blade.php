@@ -100,6 +100,12 @@
         <p class="sms-user-role">{{ $roleLabel }}</p>
     </div>
 
+    @can('sis.students.view')
+        <div class="px-4 pb-4">
+            <x-global-student-search />
+        </div>
+    @endcan
+
     <nav class="sms-side-nav">
         @foreach ($menuGroups as $group)
             @php

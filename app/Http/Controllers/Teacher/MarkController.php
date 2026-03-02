@@ -8,10 +8,18 @@ use App\Models\Exam;
 use App\Models\ExamSubject;
 use App\Models\Mark;
 use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\StudentEnrollment;
 use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
-use Illuminate\Http\Request;
+use App\Models\User;
+use App\Notifications\TeacherExamCreationRequestNotification;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
 
 class MarkController extends Controller
@@ -21,69 +29,87 @@ class MarkController extends Controller
         $teacher = $request->user()?->teacher;
         abort_if(! $teacher, 403, 'Teacher profile not found.');
 
-        $classId = $request->integer('class_id');
+        $selectedClassId = $request->integer('class_id');
+        $selectedSubjectId = $request->integer('subject_id');
+        $selectedExamId = $request->integer('exam_id');
 
-        $legacyClassIds = SchoolClass::query()
-            ->where('class_teacher_id', $teacher->id)
-            ->pluck('id')
-            ->all();
+        $assignedClassIds = $this->resolveAssignedClassIds($teacher);
 
-        $assignedClassIds = SchoolClass::query()
-            ->whereIn('id', $legacyClassIds)
-            ->orWhereIn('id', SchoolClass::query()
-                ->whereIn('academic_class_id', ClassTeacher::query()->where('teacher_id', $teacher->id)->pluck('academic_class_id'))
-                ->whereIn('section_id', ClassTeacher::query()->where('teacher_id', $teacher->id)->pluck('section_id')))
-            ->orWhereIn('id', SchoolClass::query()
-                ->whereIn('academic_class_id', TeacherAssignment::query()->where('teacher_id', $teacher->id)->pluck('academic_class_id'))
-                ->whereIn('section_id', TeacherAssignment::query()->where('teacher_id', $teacher->id)->pluck('section_id')))
-            ->pluck('id')
-            ->unique()
-            ->values()
-            ->all();
-
-        $classes = SchoolClass::with(['students', 'subjects'])
+        $classes = SchoolClass::query()
             ->whereIn('id', $assignedClassIds)
             ->orderBy('name')
             ->orderBy('section')
-            ->get();
+            ->get(['id', 'name', 'section', 'academic_class_id', 'section_id']);
 
-        $selectedClass = $classes->firstWhere('id', $classId) ?? $classes->first();
+        $selectedClass = $classes->firstWhere('id', $selectedClassId) ?? $classes->first();
+
         $subjects = collect();
+        $selectedSubject = null;
+        $defaultExams = collect();
         $exams = collect();
+        $selectedExam = null;
+        $students = collect();
+        $rollNumbers = collect();
+        $existingMarks = collect();
+
         if ($selectedClass) {
-            $assignedSubjectIds = TeacherAssignment::query()
-                ->where('teacher_id', $teacher->id)
-                ->where('academic_class_id', $selectedClass->academic_class_id)
-                ->where('section_id', $selectedClass->section_id)
-                ->pluck('subject_id');
+            $subjects = $this->resolveAssignedSubjects($teacher, $selectedClass);
+            $selectedSubject = $subjects->firstWhere('id', $selectedSubjectId) ?? $subjects->first();
+            $selectedSubjectId = (int) ($selectedSubject?->id ?? 0);
 
-            $subjects = $assignedSubjectIds->isNotEmpty()
-                ? Subject::whereIn('id', $assignedSubjectIds)->orderBy('name')->get()
-                : $selectedClass->subjects;
+            $defaultExams = $this->ensureDefaultExams((int) now()->format('Y'));
+            $exams = $this->resolveExamOptions($selectedClass, $selectedSubjectId ?: null, $defaultExams);
+            $selectedExam = $exams->firstWhere('id', $selectedExamId) ?? $exams->first();
+            $selectedExamId = (int) ($selectedExam?->id ?? 0);
 
-            $examIds = ExamSubject::query()
-                ->where('academic_class_id', $selectedClass->academic_class_id)
-                ->pluck('exam_id')
-                ->unique();
-            $exams = Exam::whereIn('id', $examIds)->orderByDesc('year')->orderBy('name')->get();
-        }
+            $students = $this->resolveClassStudents($selectedClass);
+            $rollNumbers = StudentEnrollment::query()
+                ->where('class_id', $selectedClass->id)
+                ->whereIn('student_id', $students->pluck('id'))
+                ->orderByDesc('id')
+                ->get(['student_id', 'roll_no'])
+                ->unique('student_id')
+                ->mapWithKeys(fn (StudentEnrollment $enrollment): array => [
+                    (int) $enrollment->student_id => $enrollment->roll_no,
+                ]);
 
-        $marks = collect();
-        if ($selectedClass) {
-            $marks = Mark::with(['student', 'subject'])
-                ->where('school_class_id', $selectedClass->id)
-                ->where('teacher_id', $teacher->id)
-                ->latest()
-                ->paginate(20)
-                ->withQueryString();
+            if ($selectedSubjectId > 0 && $selectedExamId > 0) {
+                $existingMarks = Mark::query()
+                    ->where('teacher_id', $teacher->id)
+                    ->where('school_class_id', $selectedClass->id)
+                    ->where('subject_id', $selectedSubjectId)
+                    ->where('exam_id', $selectedExamId)
+                    ->get([
+                        'id',
+                        'student_id',
+                        'obtained_marks',
+                        'marks_obtained',
+                        'total_marks',
+                        'remarks',
+                        'is_locked',
+                    ])
+                    ->keyBy('student_id');
+            }
         }
 
         return view('teacher.marks.index', [
             'classes' => $classes,
             'selectedClass' => $selectedClass,
             'subjects' => $subjects,
+            'selectedSubject' => $selectedSubject,
+            'selectedSubjectId' => $selectedSubjectId,
             'exams' => $exams,
-            'marks' => $marks,
+            'selectedExam' => $selectedExam,
+            'selectedExamId' => $selectedExamId,
+            'students' => $students,
+            'rollNumbers' => $rollNumbers,
+            'existingMarks' => $existingMarks,
+            'defaultExamNames' => [
+                'Class Tests',
+                'Bimonthly Tests',
+                '1st Term Exams',
+                'Final Term Exams',
+            ],
         ]);
     }
 
@@ -93,83 +119,212 @@ class MarkController extends Controller
         abort_if(! $teacher, 403, 'Teacher profile not found.');
 
         $validated = $request->validate([
-            'school_class_id' => ['required', 'exists:school_classes,id'],
-            'student_id' => ['required', 'exists:students,id'],
-            'subject_id' => ['nullable', 'exists:subjects,id'],
-            'exam_id' => ['nullable', 'exists:exams,id'],
-            'term' => ['required', 'string', 'max:100'],
-            'exam_name' => ['required', 'string', 'max:100'],
-            'marks_obtained' => ['required', 'numeric', 'min:0'],
+            'school_class_id' => ['required', 'integer', 'exists:school_classes,id'],
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'exam_id' => ['required', 'integer', 'exists:exams,id'],
             'total_marks' => ['required', 'numeric', 'gt:0'],
-            'remarks' => ['nullable', 'string', 'max:255'],
+            'entries' => ['required', 'array'],
+            'entries.*.obtained_marks' => ['nullable', 'numeric', 'min:0'],
+            'entries.*.remarks' => ['nullable', 'string', 'max:255'],
         ]);
-
-        $allowedClassIds = SchoolClass::query()
-            ->where('class_teacher_id', $teacher->id)
-            ->orWhereIn('academic_class_id', ClassTeacher::query()->where('teacher_id', $teacher->id)->pluck('academic_class_id'))
-            ->orWhereIn('academic_class_id', TeacherAssignment::query()->where('teacher_id', $teacher->id)->pluck('academic_class_id'))
-            ->pluck('id')
-            ->unique()
-            ->values()
-            ->all();
 
         $class = SchoolClass::query()
-            ->whereIn('id', $allowedClassIds)
-            ->findOrFail($validated['school_class_id']);
-        $studentExists = $class->students()->whereKey($validated['student_id'])->exists();
-        abort_if(! $studentExists, 422, 'Selected student is not in your class.');
+            ->findOrFail((int) $validated['school_class_id']);
 
-        $isClassTeacher = ClassTeacher::query()
-            ->where('teacher_id', $teacher->id)
-            ->where('academic_class_id', $class->academic_class_id)
-            ->where('section_id', $class->section_id)
-            ->exists() || $class->class_teacher_id === $teacher->id;
+        $subjectId = (int) $validated['subject_id'];
+        $examId = (int) $validated['exam_id'];
+        $totalMarks = (float) $validated['total_marks'];
 
-        $isSubjectAssigned = empty($validated['subject_id']) ? false : TeacherAssignment::query()
-            ->where('teacher_id', $teacher->id)
-            ->where('academic_class_id', $class->academic_class_id)
-            ->where('section_id', $class->section_id)
-            ->where('subject_id', $validated['subject_id'])
-            ->exists();
+        $this->authorize('enter', [Mark::class, $class, $subjectId, $examId]);
 
-        abort_if(! $isClassTeacher && ! $isSubjectAssigned, 403, 'You are not assigned to this class/subject.');
+        $subject = Subject::query()
+            ->where('school_class_id', $class->id)
+            ->findOrFail($subjectId);
 
-        if (! empty($validated['subject_id'])) {
-            Subject::where('school_class_id', $class->id)->findOrFail($validated['subject_id']);
+        $exam = Exam::query()->findOrFail($examId);
+        $term = (string) ($exam->term ?: $exam->name);
+        $examName = (string) $exam->name;
+
+        $classStudentIds = $this->resolveClassStudents($class)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+        $classStudentMap = array_fill_keys($classStudentIds, true);
+
+        $entries = collect($validated['entries']);
+        $savePayload = [];
+        $invalidStudentIds = [];
+
+        foreach ($entries as $studentId => $entry) {
+            $studentId = (int) $studentId;
+            if ($studentId <= 0 || ! isset($classStudentMap[$studentId])) {
+                if ($studentId > 0) {
+                    $invalidStudentIds[] = $studentId;
+                }
+                continue;
+            }
+
+            $obtainedRaw = $entry['obtained_marks'] ?? null;
+            if ($obtainedRaw === null || $obtainedRaw === '') {
+                continue;
+            }
+
+            $obtained = (float) $obtainedRaw;
+            if ($obtained > $totalMarks) {
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        "entries.{$studentId}.obtained_marks" => 'Obtained marks cannot exceed total marks.',
+                    ]);
+            }
+
+            $savePayload[$studentId] = [
+                'obtained_marks' => $obtained,
+                'remarks' => isset($entry['remarks']) ? trim((string) $entry['remarks']) : null,
+            ];
         }
 
-        if (! empty($validated['exam_id'])) {
-            $configured = ExamSubject::query()
-                ->where('exam_id', $validated['exam_id'])
-                ->where('academic_class_id', $class->academic_class_id)
-                ->when(! empty($validated['subject_id']), fn ($q) => $q->where('subject_id', $validated['subject_id']))
-                ->exists();
-
-            abort_if(! $configured, 422, 'This exam is not configured for selected class/subject.');
+        if (! empty($invalidStudentIds)) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'entries' => 'One or more selected students are not part of this class.',
+                ]);
         }
 
-        if ($validated['marks_obtained'] > $validated['total_marks']) {
-            return back()->withErrors(['marks_obtained' => 'Marks obtained cannot exceed total marks.']);
+        $createdCount = 0;
+        $updatedCount = 0;
+        $lockedSkipped = 0;
+
+        DB::transaction(function () use (
+            $teacher,
+            $class,
+            $subject,
+            $exam,
+            $subjectId,
+            $examId,
+            $totalMarks,
+            $term,
+            $examName,
+            $savePayload,
+            &$createdCount,
+            &$updatedCount,
+            &$lockedSkipped
+        ): void {
+            $examSubject = ExamSubject::query()->firstOrNew([
+                'exam_id' => $exam->id,
+                'academic_class_id' => $class->academic_class_id,
+                'subject_id' => $subject->id,
+            ]);
+
+            $examSubject->total_marks = $totalMarks;
+            if (! $examSubject->exists) {
+                $examSubject->passing_marks = round($totalMarks * 0.4, 2);
+            }
+            $examSubject->save();
+
+            Mark::query()
+                ->where('teacher_id', $teacher->id)
+                ->where('school_class_id', $class->id)
+                ->where('subject_id', $subjectId)
+                ->where('exam_id', $examId)
+                ->where('is_locked', false)
+                ->update([
+                    'total_marks' => $totalMarks,
+                    'term' => $term,
+                    'exam_name' => $examName,
+                ]);
+
+            foreach ($savePayload as $studentId => $entry) {
+                $mark = Mark::query()->firstOrNew([
+                    'teacher_id' => $teacher->id,
+                    'student_id' => $studentId,
+                    'school_class_id' => $class->id,
+                    'subject_id' => $subjectId,
+                    'exam_id' => $examId,
+                ]);
+
+                if ($mark->exists && (bool) $mark->is_locked) {
+                    $lockedSkipped++;
+                    continue;
+                }
+
+                $wasRecentlyCreated = ! $mark->exists;
+
+                $mark->academic_class_id = $class->academic_class_id;
+                $mark->section_id = $class->section_id;
+                $mark->term = $term;
+                $mark->exam_name = $examName;
+                $mark->total_marks = $totalMarks;
+                $mark->marks_obtained = $entry['obtained_marks'];
+                $mark->obtained_marks = $entry['obtained_marks'];
+                $mark->remarks = $entry['remarks'] ?: null;
+                $mark->save();
+
+                if ($wasRecentlyCreated) {
+                    $createdCount++;
+                } else {
+                    $updatedCount++;
+                }
+            }
+        });
+
+        $status = 'Marks saved. Created: '.$createdCount.', Updated: '.$updatedCount.'.';
+        if ($lockedSkipped > 0) {
+            $status .= ' Locked entries skipped: '.$lockedSkipped.'.';
         }
 
-        Mark::create([
-            ...$validated,
-            'exam_id' => $validated['exam_id'] ?? null,
-            'academic_class_id' => $class->academic_class_id,
-            'section_id' => $class->section_id,
-            'teacher_id' => $teacher->id,
-            'obtained_marks' => $validated['marks_obtained'],
+        return redirect()
+            ->route('teacher.marks.index', [
+                'class_id' => $class->id,
+                'subject_id' => $subjectId,
+                'exam_id' => $examId,
+            ])
+            ->with('status', $status);
+    }
+
+    public function requestExamCreation(Request $request): RedirectResponse
+    {
+        $teacher = $request->user()?->teacher;
+        abort_if(! $teacher, 403, 'Teacher profile not found.');
+
+        $validated = $request->validate([
+            'school_class_id' => ['required', 'integer', 'exists:school_classes,id'],
+            'requested_exam_name' => ['required', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        return back()->with('status', 'Mark recorded successfully.');
+        $class = SchoolClass::query()
+            ->findOrFail((int) $validated['school_class_id']);
+
+        $assignedClassIds = $this->resolveAssignedClassIds($teacher);
+        abort_unless(in_array((int) $class->id, $assignedClassIds, true), 403, 'You are not assigned to this class.');
+
+        $principals = User::role('principal')->get();
+        if ($principals->isEmpty()) {
+            return back()->withErrors([
+                'requested_exam_name' => 'No principal account available to receive this request.',
+            ]);
+        }
+
+        $payload = [
+            'teacher_id' => (int) $teacher->id,
+            'teacher_name' => $teacher->user?->name ?: $teacher->name ?: 'Teacher',
+            'school_class_id' => (int) $class->id,
+            'class_name' => trim($class->name.' '.($class->section ?? '')),
+            'requested_exam_name' => trim((string) $validated['requested_exam_name']),
+            'reason' => isset($validated['reason']) ? trim((string) $validated['reason']) : null,
+            'requested_at' => now()->toDateTimeString(),
+        ];
+
+        Notification::send($principals, new TeacherExamCreationRequestNotification($payload));
+
+        return back()->with('status', 'Exam request sent to principal successfully.');
     }
 
     public function update(Request $request, Mark $mark): RedirectResponse
     {
-        $teacher = $request->user()?->teacher;
-        abort_if(! $teacher, 403, 'Teacher profile not found.');
-        abort_if($mark->teacher_id !== $teacher->id, 403);
-        abort_if((bool) $mark->is_locked, 403, 'This mark entry is locked by principal.');
+        $this->authorize('edit', $mark);
 
         $validated = $request->validate([
             'marks_obtained' => ['required', 'numeric', 'min:0'],
@@ -188,4 +343,148 @@ class MarkController extends Controller
 
         return back()->with('status', 'Mark updated successfully.');
     }
+
+    /**
+     * @return int[]
+     */
+    private function resolveAssignedClassIds(Teacher $teacher): array
+    {
+        $legacyClassIds = SchoolClass::query()
+            ->where('class_teacher_id', $teacher->id)
+            ->pluck('id')
+            ->all();
+
+        $classTeacherPairs = ClassTeacher::query()
+            ->where('teacher_id', $teacher->id)
+            ->get(['academic_class_id', 'section_id']);
+
+        $subjectTeacherPairs = TeacherAssignment::query()
+            ->where('teacher_id', $teacher->id)
+            ->get(['academic_class_id', 'section_id']);
+
+        $pairKeys = $classTeacherPairs
+            ->concat($subjectTeacherPairs)
+            ->map(static fn ($pair): string => ((int) $pair->academic_class_id).':'.((int) $pair->section_id))
+            ->filter(static fn (string $key): bool => $key !== '0:0')
+            ->unique()
+            ->values();
+
+        $pairMappedClassIds = [];
+        if ($pairKeys->isNotEmpty()) {
+            $pairMappedClassIds = SchoolClass::query()
+                ->select('id')
+                ->where(function ($query) use ($pairKeys): void {
+                    foreach ($pairKeys as $pairKey) {
+                        [$academicClassId, $sectionId] = array_map('intval', explode(':', $pairKey, 2));
+                        if ($academicClassId <= 0 || $sectionId <= 0) {
+                            continue;
+                        }
+
+                        $query->orWhere(function ($pairQuery) use ($academicClassId, $sectionId): void {
+                            $pairQuery->where('academic_class_id', $academicClassId)
+                                ->where('section_id', $sectionId);
+                        });
+                    }
+                })
+                ->pluck('id')
+                ->all();
+        }
+
+        return collect($legacyClassIds)
+            ->merge($pairMappedClassIds)
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function resolveAssignedSubjects(Teacher $teacher, SchoolClass $class): Collection
+    {
+        $subjectIds = TeacherAssignment::query()
+            ->where('teacher_id', $teacher->id)
+            ->where('academic_class_id', $class->academic_class_id)
+            ->where('section_id', $class->section_id)
+            ->pluck('subject_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($subjectIds->isEmpty()) {
+            return collect();
+        }
+
+        return Subject::query()
+            ->where('school_class_id', $class->id)
+            ->whereIn('id', $subjectIds)
+            ->orderBy('name')
+            ->get(['id', 'school_class_id', 'name', 'code']);
+    }
+
+    private function resolveClassStudents(SchoolClass $class): Collection
+    {
+        return Student::query()
+            ->where(function ($query) use ($class): void {
+                $query->where('current_class_id', $class->id)
+                    ->orWhere('class_id', $class->id);
+            })
+            ->orderByRaw('COALESCE(admission_no, admission_number, "")')
+            ->orderByRaw('COALESCE(name, first_name, "")')
+            ->orderBy('last_name')
+            ->get(['id', 'name', 'first_name', 'last_name', 'admission_no', 'admission_number']);
+    }
+
+    private function ensureDefaultExams(int $year): Collection
+    {
+        $definitions = [
+            ['name' => 'Class Tests', 'term' => 'Class Tests'],
+            ['name' => 'Bimonthly Tests', 'term' => 'Bimonthly Tests'],
+            ['name' => '1st Term Exams', 'term' => '1st Term Exams'],
+            ['name' => 'Final Term Exams', 'term' => 'Final Term Exams'],
+        ];
+
+        return collect($definitions)->map(function (array $definition) use ($year): Exam {
+            return Exam::query()->updateOrCreate(
+                [
+                    'name' => $definition['name'],
+                    'term' => $definition['term'],
+                    'year' => $year,
+                ],
+                [
+                    'start_date' => null,
+                    'end_date' => null,
+                    'is_locked' => false,
+                ]
+            );
+        });
+    }
+
+    private function resolveExamOptions(SchoolClass $class, ?int $subjectId, Collection $defaultExams): Collection
+    {
+        $configuredExamIds = ExamSubject::query()
+            ->where('academic_class_id', $class->academic_class_id)
+            ->when(
+                $subjectId && $subjectId > 0,
+                fn ($query) => $query->where('subject_id', (int) $subjectId)
+            )
+            ->pluck('exam_id');
+
+        $examIds = $configuredExamIds
+            ->merge($defaultExams->pluck('id'))
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($examIds->isEmpty()) {
+            return collect();
+        }
+
+        return Exam::query()
+            ->whereIn('id', $examIds)
+            ->orderByDesc('year')
+            ->orderBy('name')
+            ->get(['id', 'name', 'term', 'year', 'is_locked']);
+    }
 }
+

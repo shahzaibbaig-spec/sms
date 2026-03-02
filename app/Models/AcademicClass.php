@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class AcademicClass extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'name',
         'level_order',
@@ -31,6 +34,11 @@ class AcademicClass extends Model
     public function classTeachers(): HasMany
     {
         return $this->hasMany(ClassTeacher::class);
+    }
+
+    public function timetableSlots(): HasMany
+    {
+        return $this->hasMany(TimetableSlot::class);
     }
 
     public function feeStructure(): HasOne

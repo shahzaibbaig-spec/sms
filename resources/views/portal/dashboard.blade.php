@@ -15,6 +15,16 @@
                     <p class="text-xl font-semibold">{{ $student->full_name }}</p>
                     <p class="text-sm text-gray-500 mt-1">Admission #: {{ $student->admission_number }}</p>
                     <p class="text-sm text-gray-500">Class: {{ $student->schoolClass?->name }} {{ $student->schoolClass?->section }}</p>
+                    @can('parent.attendance.view')
+                        <a href="{{ route('parent.attendance.index') }}" class="inline-flex items-center mt-3 px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded">
+                            View Attendance
+                        </a>
+                    @endcan
+                    @can('viewAny', \App\Models\ReportCard::class)
+                        <a href="{{ route('parent.report-cards.index') }}" class="inline-flex items-center mt-3 ms-2 px-3 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded">
+                            View Report Cards
+                        </a>
+                    @endcan
                 </div>
                 <div class="bg-white shadow rounded p-4">
                     <p class="text-sm text-gray-500">Present (30 days)</p>
