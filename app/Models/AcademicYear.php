@@ -36,4 +36,9 @@ class AcademicYear extends Model
     {
         return $this->hasMany(ReportCard::class);
     }
+
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class);
+    }
 }

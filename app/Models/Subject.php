@@ -40,6 +40,11 @@ class Subject extends Model
         return $this->hasMany(TeacherAssignment::class);
     }
 
+    public function teacherReports(): HasMany
+    {
+        return $this->hasMany(TeacherReport::class);
+    }
+
     public function examSubjects(): HasMany
     {
         return $this->hasMany(ExamSubject::class);

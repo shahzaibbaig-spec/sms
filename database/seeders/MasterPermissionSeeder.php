@@ -79,6 +79,15 @@ class MasterPermissionSeeder extends Seeder
                 'payroll.payslip.generate',
                 'payroll.payslip.view',
             ],
+            'teacher_information_system' => [
+                'teacher.view',
+                'teacher.manage',
+                'teacher.assignments.manage',
+                'teacher.schedule.view',
+                'teacher.reports.create',
+                'teacher.reports.view',
+                'teacher.reports.approve',
+            ],
             'report_cards' => [
                 'reportcards.view',
                 'reportcards.generate',
@@ -174,6 +183,12 @@ class MasterPermissionSeeder extends Seeder
             'marks.lock',
             'results.publish',
 
+            'teacher.view',
+            'teacher.assignments.manage',
+            'teacher.schedule.view',
+            'teacher.reports.view',
+            'teacher.reports.approve',
+
             'reportcards.view',
             'reportcards.review',
             'reportcards.approve',
@@ -209,6 +224,11 @@ class MasterPermissionSeeder extends Seeder
             'marks.enter',
             'marks.edit',
 
+            'teacher.view',
+            'teacher.schedule.view',
+            'teacher.reports.create',
+            'teacher.reports.view',
+
             'reportcards.view',
             'reportcards.generate',
             'reportcards.review',
@@ -219,6 +239,8 @@ class MasterPermissionSeeder extends Seeder
         $accountsPermissions = [
             'sis.students.view',
             'sis.guardians.view',
+
+            'teacher.view',
 
             'reportcards.view',
 

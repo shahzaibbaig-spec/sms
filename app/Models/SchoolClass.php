@@ -59,6 +59,16 @@ class SchoolClass extends Model
         return $this->hasMany(Mark::class);
     }
 
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class, 'class_id');
+    }
+
+    public function teacherReports(): HasMany
+    {
+        return $this->hasMany(TeacherReport::class, 'class_id');
+    }
+
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class, 'class_id');

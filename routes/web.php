@@ -35,6 +35,8 @@ use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceContro
 use App\Http\Controllers\Teacher\MarkController as TeacherMarkController;
 use App\Http\Controllers\Teacher\ReportCardController as TeacherReportCardController;
 use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
+use App\Http\Controllers\TeacherReportController;
+use App\Http\Controllers\TeacherScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -143,9 +145,18 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('permission:sis.students.delete')
             ->name('students.destroy');
 
-        Route::get('/teachers', [TeacherManagementController::class, 'index'])
-            ->middleware('permission:users.view')
+        Route::get('/teachers', [TeacherScheduleController::class, 'adminIndex'])
+            ->middleware('permission:teacher.view')
             ->name('teachers.index');
+        Route::get('/teachers/manage', [TeacherManagementController::class, 'index'])
+            ->middleware('permission:users.view')
+            ->name('teachers.manage');
+        Route::get('/teachers/{teacher}', [TeacherScheduleController::class, 'adminShow'])
+            ->middleware('permission:teacher.schedule.view')
+            ->name('teachers.show');
+        Route::post('/teachers/{teacher}/assign', [TeacherScheduleController::class, 'assign'])
+            ->middleware('permission:teacher.assignments.manage')
+            ->name('teachers.assign');
         Route::post('/teachers', [TeacherManagementController::class, 'store'])
             ->middleware('permission:users.create')
             ->name('teachers.store');
@@ -333,6 +344,22 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::prefix('principal')->name('principal.')->middleware('role:principal')->group(function () {
+        Route::get('/teachers', [TeacherScheduleController::class, 'principalIndex'])
+            ->middleware('permission:teacher.view')
+            ->name('teachers.index');
+        Route::get('/teachers/{teacher}/schedule', [TeacherScheduleController::class, 'principalShow'])
+            ->middleware('permission:teacher.schedule.view')
+            ->name('teachers.schedule');
+        Route::post('/teachers/{teacher}/assign', [TeacherScheduleController::class, 'assign'])
+            ->middleware('permission:teacher.assignments.manage')
+            ->name('teachers.assign');
+        Route::get('/teacher-reports', [TeacherReportController::class, 'principalIndex'])
+            ->middleware('permission:teacher.reports.view')
+            ->name('teacher-reports.index');
+        Route::post('/teacher-reports/{report}/approve', [TeacherReportController::class, 'approve'])
+            ->middleware('permission:teacher.reports.approve')
+            ->name('teacher-reports.approve');
+
         // Academics manage
         Route::get('/classes', [PrincipalClassController::class, 'index'])
             ->middleware('permission:academics.classes.view')
@@ -420,6 +447,18 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/performance/data', [TeacherPerformanceController::class, 'data'])
             ->middleware('permission:teacher.performance.view')
             ->name('performance.data');
+        Route::get('/performance/workload', [TeacherPerformanceController::class, 'workload'])
+            ->middleware('permission:teacher.performance.view')
+            ->name('performance.workload');
+        Route::get('/performance/compliance', [TeacherPerformanceController::class, 'compliance'])
+            ->middleware('permission:teacher.performance.view')
+            ->name('performance.compliance');
+        Route::get('/performance/pending-reports', [TeacherPerformanceController::class, 'pendingReports'])
+            ->middleware('permission:teacher.performance.view')
+            ->name('performance.pending-reports');
+        Route::get('/performance/overview', [TeacherPerformanceController::class, 'overview'])
+            ->middleware('permission:teacher.performance.view')
+            ->name('performance.overview');
 
         // Report card workflow
         Route::post('/report-cards/{reportCard}/approve', [ReportCardWorkflowController::class, 'approve'])
@@ -447,6 +486,22 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::prefix('teacher')->name('teacher.')->middleware('role:teacher')->group(function () {
+        Route::get('/my-schedule', [TeacherScheduleController::class, 'mySchedule'])
+            ->middleware('permission:teacher.schedule.view')
+            ->name('my-schedule');
+        Route::get('/reports', [TeacherReportController::class, 'index'])
+            ->middleware('permission:teacher.reports.view')
+            ->name('reports.index');
+        Route::get('/reports/create', [TeacherReportController::class, 'create'])
+            ->middleware('permission:teacher.reports.create')
+            ->name('reports.create');
+        Route::post('/reports', [TeacherReportController::class, 'store'])
+            ->middleware('permission:teacher.reports.create')
+            ->name('reports.store');
+        Route::post('/reports/{report}/submit', [TeacherReportController::class, 'submit'])
+            ->middleware('permission:teacher.reports.create')
+            ->name('reports.submit');
+
         Route::get('/timetable', [TeacherTimetableController::class, 'index'])
             ->middleware('permission:academics.timetable.view')
             ->name('timetable.index');

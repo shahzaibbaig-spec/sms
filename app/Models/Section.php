@@ -31,6 +31,11 @@ class Section extends Model
         return $this->hasMany(TeacherAssignment::class);
     }
 
+    public function teacherReports(): HasMany
+    {
+        return $this->hasMany(TeacherReport::class);
+    }
+
     public function attendanceSessions(): HasMany
     {
         return $this->hasMany(AttendanceSession::class);

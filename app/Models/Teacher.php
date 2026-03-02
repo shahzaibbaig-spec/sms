@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Teacher extends Model
 {
@@ -17,11 +18,15 @@ class Teacher extends Model
         'name',
         'cnic',
         'designation',
+        'qualification',
+        'specialization',
         'phone',
+        'profile_photo',
         'base_salary',
         'salary_profile_id',
         'joined_on',
         'joining_date',
+        'status',
         'is_active',
     ];
 
@@ -53,6 +58,16 @@ class Teacher extends Model
     public function assignments(): HasMany
     {
         return $this->hasMany(TeacherAssignment::class);
+    }
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(TeacherProfile::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(TeacherReport::class);
     }
 
     public function classTeacherAssignments(): HasMany

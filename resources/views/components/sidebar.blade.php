@@ -84,6 +84,16 @@
             'teacher' => 'teacher.timetable.index',
             'admin' => 'dashboard',
         ], $panel),
+        'teacherSchedules' => $routeFor([
+            'admin' => 'admin.teachers.index',
+            'principal' => 'principal.teachers.index',
+            'teacher' => 'teacher.my-schedule',
+        ], $panel),
+        'teacherReports' => $routeFor([
+            'principal' => 'principal.teacher-reports.index',
+            'teacher' => 'teacher.reports.index',
+            'admin' => 'dashboard',
+        ], $panel),
         'attendance' => $routeFor([
             'teacher' => 'teacher.attendance.index',
             'principal' => 'principal.attendance.index',
@@ -222,6 +232,24 @@
                         Timetable
                     </a>
                 @endcanany
+            </nav>
+        @endcanany
+
+        @canany(['teacher.view', 'teacher.schedule.view', 'teacher.reports.view'])
+            <p class="mt-6 px-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Teachers</p>
+            <nav class="mt-2 space-y-1">
+                @canany(['teacher.view', 'teacher.schedule.view'])
+                    <a href="{{ $links['teacherSchedules'] }}"
+                       class="{{ $active(['admin.teachers.*', 'principal.teachers.*', 'teacher.my-schedule']) ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100' }} flex items-center rounded-lg px-3 py-2 text-sm font-medium">
+                        Teacher Schedules
+                    </a>
+                @endcanany
+                @can('teacher.reports.view')
+                    <a href="{{ $links['teacherReports'] }}"
+                       class="{{ $active(['teacher.reports.*', 'principal.teacher-reports.*']) ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100' }} flex items-center rounded-lg px-3 py-2 text-sm font-medium">
+                        Teacher Reports
+                    </a>
+                @endcan
             </nav>
         @endcanany
 

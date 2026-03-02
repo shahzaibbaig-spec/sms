@@ -157,6 +157,11 @@ class Student extends Model
         return $this->hasMany(StudentNote::class);
     }
 
+    public function teacherReports(): HasMany
+    {
+        return $this->hasMany(TeacherReport::class);
+    }
+
     public function reportCards(): HasMany
     {
         return $this->hasMany(ReportCard::class);

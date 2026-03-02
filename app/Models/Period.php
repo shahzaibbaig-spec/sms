@@ -26,6 +26,11 @@ class Period extends Model
         return $this->hasMany(AttendanceSession::class);
     }
 
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class);
+    }
+
     public function timetableSlots(): HasMany
     {
         return $this->hasMany(TimetableSlot::class);
