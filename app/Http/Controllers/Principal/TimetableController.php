@@ -46,6 +46,9 @@ class TimetableController extends Controller
             'section_id' => $request->integer('section_id') ?: null,
             'subject_id' => $request->integer('subject_id') ?: null,
             'teacher_id' => $request->integer('teacher_id') ?: null,
+            'range' => in_array((string) $request->input('range'), ['daily', 'weekly'], true)
+                ? (string) $request->input('range')
+                : 'daily',
             'view_mode' => in_array((string) $request->input('view_mode'), ['classwise', 'teacherwise', 'subjectwise'], true)
                 ? (string) $request->input('view_mode')
                 : 'classwise',
@@ -57,9 +60,10 @@ class TimetableController extends Controller
             'query' => request()->query(),
         ]);
         $groupedEntries = collect();
+        $weeklyGroupedEntries = collect();
 
         if ($slotsTableReady) {
-            $query = TimetableSlot::query()
+            $baseQuery = TimetableSlot::query()
                 ->with([
                     'teacher.user:id,name',
                     'academicClass:id,name',
@@ -69,30 +73,47 @@ class TimetableController extends Controller
                 ])
                 ->where('day_of_week', $filters['day_of_week'])
                 ->leftJoin('periods', 'periods.id', '=', 'timetable_slots.period_id')
-                ->select('timetable_slots.*')
-                ->orderBy('periods.sort_order')
-                ->orderBy('periods.start_time')
-                ->orderBy('timetable_slots.academic_class_id')
-                ->orderBy('timetable_slots.section_id');
+                ->select('timetable_slots.*');
 
             if ($filters['academic_class_id']) {
-                $query->where('timetable_slots.academic_class_id', $filters['academic_class_id']);
+                $baseQuery->where('timetable_slots.academic_class_id', $filters['academic_class_id']);
             }
 
             if ($filters['section_id']) {
-                $query->where('timetable_slots.section_id', $filters['section_id']);
+                $baseQuery->where('timetable_slots.section_id', $filters['section_id']);
             }
 
             if ($filters['subject_id']) {
-                $query->where('timetable_slots.subject_id', $filters['subject_id']);
+                $baseQuery->where('timetable_slots.subject_id', $filters['subject_id']);
             }
 
             if ($filters['teacher_id']) {
-                $query->where('timetable_slots.teacher_id', $filters['teacher_id']);
+                $baseQuery->where('timetable_slots.teacher_id', $filters['teacher_id']);
             }
 
-            $entries = $query->paginate(30)->withQueryString();
-            $groupedEntries = $this->buildGroupedEntries(collect($entries->items()), $filters['view_mode']);
+            $entries = (clone $baseQuery)
+                ->where('timetable_slots.day_of_week', $filters['day_of_week'])
+                ->orderBy('periods.sort_order')
+                ->orderBy('periods.start_time')
+                ->orderBy('timetable_slots.academic_class_id')
+                ->orderBy('timetable_slots.section_id')
+                ->paginate(30)
+                ->withQueryString();
+
+            if ($filters['range'] === 'weekly') {
+                $weeklyRows = (clone $baseQuery)
+                    ->whereBetween('timetable_slots.day_of_week', [1, 7])
+                    ->orderBy('timetable_slots.day_of_week')
+                    ->orderBy('periods.sort_order')
+                    ->orderBy('periods.start_time')
+                    ->orderBy('timetable_slots.academic_class_id')
+                    ->orderBy('timetable_slots.section_id')
+                    ->get();
+
+                $weeklyGroupedEntries = $this->buildWeeklyGroupedEntries($weeklyRows, $filters['view_mode']);
+            } else {
+                $groupedEntries = $this->buildGroupedEntries(collect($entries->items()), $filters['view_mode']);
+            }
         }
 
         if ($request->expectsJson() || $request->wantsJson()) {
@@ -103,6 +124,7 @@ class TimetableController extends Controller
                 'filters' => $filters,
                 'day_name' => $this->dayName($dayOfWeek),
                 'grouped' => $groupedEntries,
+                'weekly_grouped' => $weeklyGroupedEntries,
                 'data' => $entries,
             ]);
         }
@@ -111,6 +133,7 @@ class TimetableController extends Controller
             'slotsTableReady' => $slotsTableReady,
             'entries' => $entries,
             'groupedEntries' => $groupedEntries,
+            'weeklyGroupedEntries' => $weeklyGroupedEntries,
             'filters' => $filters,
             'selectedDate' => $selectedDate,
             'dayName' => $this->dayName($dayOfWeek),
@@ -369,5 +392,20 @@ class TimetableController extends Controller
                 };
             })
             ->sortKeys();
+    }
+
+    /**
+     * @return Collection<int, array{day_of_week:int,day_name:string,groups:Collection<string, Collection<int, TimetableSlot>>}>
+     */
+    private function buildWeeklyGroupedEntries(Collection $entries, string $viewMode): Collection
+    {
+        return $entries
+            ->groupBy(static fn (TimetableSlot $entry): int => (int) $entry->day_of_week)
+            ->sortKeys()
+            ->map(fn (Collection $dayEntries, int $day): array => [
+                'day_of_week' => $day,
+                'day_name' => $this->dayName($day),
+                'groups' => $this->buildGroupedEntries($dayEntries, $viewMode),
+            ]);
     }
 }

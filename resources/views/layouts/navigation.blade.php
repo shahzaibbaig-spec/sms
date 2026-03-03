@@ -1,7 +1,13 @@
 @php
     $user = Auth::user();
-    $role = $user?->getRoleNames()->first() ?? ($user?->role?->value ?? $user?->role);
-    $roleLabel = $user?->role instanceof \App\Enums\UserRole ? $user->role->label() : strtoupper((string) $role);
+    $primaryRole = strtolower((string) ($user?->getRoleNames()->first() ?? ($user?->role?->value ?? $user?->role ?? '')));
+    $roleLabel = $user?->role instanceof \App\Enums\UserRole ? $user->role->label() : strtoupper((string) $primaryRole);
+
+    $isAdmin = $user?->hasRole('admin') || $primaryRole === 'admin';
+    $isPrincipal = $user?->hasRole('principal') || $primaryRole === 'principal';
+    $isTeacher = $user?->hasRole('teacher') || $primaryRole === 'teacher';
+    $isAccounts = $user?->hasRole('accounts') || $primaryRole === 'accounts';
+    $isParent = $user?->hasRole('parent') || $primaryRole === 'parent';
 
     $menuGroups = [
         [
@@ -13,7 +19,7 @@
         ],
     ];
 
-    if ($role === 'admin') {
+    if ($isAdmin) {
         $menuGroups[] = [
             'key' => 'admin',
             'label' => 'Administration',
@@ -25,7 +31,7 @@
         ];
     }
 
-    if ($role === 'principal') {
+    if ($isPrincipal) {
         $menuGroups[] = [
             'key' => 'principal',
             'label' => 'Principal',
@@ -34,23 +40,25 @@
                 ['label' => 'Exams', 'route' => 'principal.exams.index', 'active' => 'principal.exams.*'],
                 ['label' => 'Attendance', 'route' => 'principal.attendance.index', 'active' => 'principal.attendance.*'],
                 ['label' => 'Marks', 'route' => 'principal.marks.index', 'active' => 'principal.marks.*'],
+                ['label' => 'Lesson Planner', 'route' => 'principal.lesson-planner.index', 'active' => 'principal.lesson-planner.*'],
                 ['label' => 'Performance', 'route' => 'principal.performance.index', 'active' => 'principal.performance.*'],
             ],
         ];
     }
 
-    if ($role === 'teacher') {
+    if ($isTeacher) {
         $menuGroups[] = [
             'key' => 'teacher',
             'label' => 'Teacher',
             'items' => [
                 ['label' => 'Attendance', 'route' => 'teacher.attendance.index', 'active' => 'teacher.attendance.*'],
                 ['label' => 'Marks', 'route' => 'teacher.marks.index', 'active' => 'teacher.marks.*'],
+                ['label' => 'Lesson Planner', 'route' => 'teacher.lesson-planner.index', 'active' => 'teacher.lesson-planner.*'],
             ],
         ];
     }
 
-    if ($role === 'accounts') {
+    if ($isAccounts) {
         $menuGroups[] = [
             'key' => 'accounts',
             'label' => 'Accounts',
@@ -61,7 +69,7 @@
         ];
     }
 
-    if ($role === 'parent') {
+    if ($isParent) {
         $menuGroups[] = [
             'key' => 'portal',
             'label' => 'Student/Parent Portal',
@@ -71,7 +79,14 @@
         ];
     }
 
-    $activeGroupKey = 'core';
+    $activeGroupKey = match (true) {
+        $isPrincipal => 'principal',
+        $isTeacher => 'teacher',
+        $isAdmin => 'admin',
+        $isAccounts => 'accounts',
+        $isParent => 'portal',
+        default => 'core',
+    };
 
     foreach ($menuGroups as $group) {
         foreach ($group['items'] as $item) {

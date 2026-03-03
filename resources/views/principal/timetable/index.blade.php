@@ -28,17 +28,24 @@
             <div class="bg-white shadow rounded p-6">
                 <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h3 class="text-lg font-semibold text-gray-900">Today's Timetable</h3>
+                        <h3 class="text-lg font-semibold text-gray-900">Timetable Overview</h3>
                         <p class="text-sm text-gray-600">
                             Showing {{ $dayName }} ({{ $selectedDate->toDateString() }})
                         </p>
                     </div>
                 </div>
 
-                <form method="GET" class="mt-4 grid grid-cols-1 md:grid-cols-6 gap-3">
+                <form method="GET" class="mt-4 grid grid-cols-1 md:grid-cols-7 gap-3">
                     <div>
                         <label class="text-sm text-gray-700">Date</label>
                         <input type="date" name="date" value="{{ $filters['date'] }}" class="w-full rounded border-gray-300">
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-700">Range</label>
+                        <select name="range" class="w-full rounded border-gray-300">
+                            <option value="daily" @selected(($filters['range'] ?? 'daily') === 'daily')>Daily</option>
+                            <option value="weekly" @selected(($filters['range'] ?? '') === 'weekly')>Weekly</option>
+                        </select>
                     </div>
                     <div>
                         <label class="text-sm text-gray-700">View Mode</label>
@@ -99,56 +106,119 @@
                 </form>
             </div>
 
-            <div class="bg-white shadow rounded p-6 space-y-5">
-                <h3 class="text-lg font-semibold text-gray-900">Daily Timetable View</h3>
+            @if (($filters['range'] ?? 'daily') === 'weekly')
+                <div class="bg-white shadow rounded p-6 space-y-5">
+                    <h3 class="text-lg font-semibold text-gray-900">Weekly Timetable View</h3>
 
-                @if ($groupedEntries->isEmpty())
-                    <p class="text-gray-500 text-sm">No timetable slots found for the selected date/filters.</p>
-                @else
-                    @foreach ($groupedEntries as $groupName => $slots)
-                        <div class="rounded border border-gray-200 overflow-hidden">
-                            <div class="px-4 py-2 bg-gray-50 border-b border-gray-200 font-semibold text-gray-900">
-                                {{ $groupName }}
+                    @if ($weeklyGroupedEntries->isEmpty())
+                        <p class="text-gray-500 text-sm">No timetable slots found for the selected filters.</p>
+                    @else
+                        @foreach ($weeklyGroupedEntries as $weeklyDay)
+                            <div class="rounded border border-gray-200 p-4 space-y-4">
+                                <h4 class="font-semibold text-gray-900">{{ $weeklyDay['day_name'] }}</h4>
+
+                                @if ($weeklyDay['groups']->isEmpty())
+                                    <p class="text-gray-500 text-sm">No slots for this day.</p>
+                                @else
+                                    @foreach ($weeklyDay['groups'] as $groupName => $slots)
+                                        <div class="rounded border border-gray-200 overflow-hidden">
+                                            <div class="px-4 py-2 bg-gray-50 border-b border-gray-200 font-semibold text-gray-900">
+                                                {{ $groupName }}
+                                            </div>
+                                            <div class="overflow-x-auto">
+                                                <table class="min-w-full text-sm">
+                                                    <thead class="bg-gray-100">
+                                                        <tr>
+                                                            <th class="px-3 py-2 text-left">Period</th>
+                                                            <th class="px-3 py-2 text-left">Class</th>
+                                                            <th class="px-3 py-2 text-left">Section</th>
+                                                            <th class="px-3 py-2 text-left">Subject</th>
+                                                            <th class="px-3 py-2 text-left">Teacher</th>
+                                                            <th class="px-3 py-2 text-left">Type</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($slots as $slot)
+                                                            <tr class="border-t">
+                                                                <td class="px-3 py-2">
+                                                                    {{ $slot->period?->name ?? 'N/A' }}
+                                                                    @if ($slot->period)
+                                                                        <div class="text-xs text-gray-500">{{ substr($slot->period->start_time, 0, 5) }} - {{ substr($slot->period->end_time, 0, 5) }}</div>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="px-3 py-2">{{ $slot->academicClass?->name ?? 'N/A' }}</td>
+                                                                <td class="px-3 py-2">{{ $slot->section?->name ?? 'N/A' }}</td>
+                                                                <td class="px-3 py-2">{{ $slot->subject?->name ?? 'Class Teacher' }}</td>
+                                                                <td class="px-3 py-2">{{ $slot->teacher?->user?->name ?? $slot->teacher?->name ?? 'N/A' }}</td>
+                                                                <td class="px-3 py-2">
+                                                                    <span class="inline-flex px-2 py-1 rounded text-xs {{ $slot->slot_type === 'class_teacher' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700' }}">
+                                                                        {{ $slot->slot_type === 'class_teacher' ? 'Class Teacher' : 'Subject' }}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                @endif
                             </div>
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full text-sm">
-                                    <thead class="bg-gray-100">
-                                        <tr>
-                                            <th class="px-3 py-2 text-left">Period</th>
-                                            <th class="px-3 py-2 text-left">Class</th>
-                                            <th class="px-3 py-2 text-left">Section</th>
-                                            <th class="px-3 py-2 text-left">Subject</th>
-                                            <th class="px-3 py-2 text-left">Teacher</th>
-                                            <th class="px-3 py-2 text-left">Type</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($slots as $slot)
-                                            <tr class="border-t">
-                                                <td class="px-3 py-2">
-                                                    {{ $slot->period?->name ?? 'N/A' }}
-                                                    @if ($slot->period)
-                                                        <div class="text-xs text-gray-500">{{ substr($slot->period->start_time, 0, 5) }} - {{ substr($slot->period->end_time, 0, 5) }}</div>
-                                                    @endif
-                                                </td>
-                                                <td class="px-3 py-2">{{ $slot->academicClass?->name ?? 'N/A' }}</td>
-                                                <td class="px-3 py-2">{{ $slot->section?->name ?? 'N/A' }}</td>
-                                                <td class="px-3 py-2">{{ $slot->subject?->name ?? 'Class Teacher' }}</td>
-                                                <td class="px-3 py-2">{{ $slot->teacher?->user?->name ?? $slot->teacher?->name ?? 'N/A' }}</td>
-                                                <td class="px-3 py-2">
-                                                    <span class="inline-flex px-2 py-1 rounded text-xs {{ $slot->slot_type === 'class_teacher' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700' }}">
-                                                        {{ $slot->slot_type === 'class_teacher' ? 'Class Teacher' : 'Subject' }}
-                                                    </span>
-                                                </td>
+                        @endforeach
+                    @endif
+                </div>
+            @else
+                <div class="bg-white shadow rounded p-6 space-y-5">
+                    <h3 class="text-lg font-semibold text-gray-900">Daily Timetable View</h3>
+
+                    @if ($groupedEntries->isEmpty())
+                        <p class="text-gray-500 text-sm">No timetable slots found for the selected date/filters.</p>
+                    @else
+                        @foreach ($groupedEntries as $groupName => $slots)
+                            <div class="rounded border border-gray-200 overflow-hidden">
+                                <div class="px-4 py-2 bg-gray-50 border-b border-gray-200 font-semibold text-gray-900">
+                                    {{ $groupName }}
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full text-sm">
+                                        <thead class="bg-gray-100">
+                                            <tr>
+                                                <th class="px-3 py-2 text-left">Period</th>
+                                                <th class="px-3 py-2 text-left">Class</th>
+                                                <th class="px-3 py-2 text-left">Section</th>
+                                                <th class="px-3 py-2 text-left">Subject</th>
+                                                <th class="px-3 py-2 text-left">Teacher</th>
+                                                <th class="px-3 py-2 text-left">Type</th>
                                             </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($slots as $slot)
+                                                <tr class="border-t">
+                                                    <td class="px-3 py-2">
+                                                        {{ $slot->period?->name ?? 'N/A' }}
+                                                        @if ($slot->period)
+                                                            <div class="text-xs text-gray-500">{{ substr($slot->period->start_time, 0, 5) }} - {{ substr($slot->period->end_time, 0, 5) }}</div>
+                                                        @endif
+                                                    </td>
+                                                    <td class="px-3 py-2">{{ $slot->academicClass?->name ?? 'N/A' }}</td>
+                                                    <td class="px-3 py-2">{{ $slot->section?->name ?? 'N/A' }}</td>
+                                                    <td class="px-3 py-2">{{ $slot->subject?->name ?? 'Class Teacher' }}</td>
+                                                    <td class="px-3 py-2">{{ $slot->teacher?->user?->name ?? $slot->teacher?->name ?? 'N/A' }}</td>
+                                                    <td class="px-3 py-2">
+                                                        <span class="inline-flex px-2 py-1 rounded text-xs {{ $slot->slot_type === 'class_teacher' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700' }}">
+                                                            {{ $slot->slot_type === 'class_teacher' ? 'Class Teacher' : 'Subject' }}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
-                        </div>
-                    @endforeach
-                @endif
-            </div>
+                        @endforeach
+                    @endif
+                </div>
+            @endif
 
             @if ($slotsTableReady)
                 <div class="bg-white shadow rounded p-6">

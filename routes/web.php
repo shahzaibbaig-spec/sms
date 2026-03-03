@@ -20,6 +20,7 @@ use App\Http\Controllers\Principal\MarkController as PrincipalMarkController;
 use App\Http\Controllers\Principal\MarkLockController as PrincipalMarkLockController;
 use App\Http\Controllers\Principal\TeacherPerformanceController;
 use App\Http\Controllers\Principal\TimetableController as PrincipalTimetableController;
+use App\Http\Controllers\LessonPlannerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportCardWorkflowController;
 use App\Http\Controllers\Sis\ActivityController as SisActivityController;
@@ -399,6 +400,15 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('permission:academics.timetable.manage')
             ->name('timetable.destroy');
 
+        Route::get('/lesson-planner', [LessonPlannerController::class, 'index'])
+            ->name('lesson-planner.index');
+        Route::post('/lesson-planner/generate', [LessonPlannerController::class, 'generate'])
+            ->name('lesson-planner.generate');
+        Route::post('/lesson-planner/{entry}/presentation', [LessonPlannerController::class, 'generatePresentation'])
+            ->name('lesson-planner.presentation');
+        Route::post('/lesson-planner/{entry}/quiz', [LessonPlannerController::class, 'generateQuiz'])
+            ->name('lesson-planner.quiz');
+
         // Attendance oversight
         Route::get('/attendance', [PrincipalAttendanceController::class, 'index'])
             ->middleware('permission:attendance.view')
@@ -505,6 +515,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/timetable', [TeacherTimetableController::class, 'index'])
             ->middleware('permission:academics.timetable.view')
             ->name('timetable.index');
+
+        Route::get('/lesson-planner', [LessonPlannerController::class, 'index'])
+            ->name('lesson-planner.index');
+        Route::post('/lesson-planner/generate', [LessonPlannerController::class, 'generate'])
+            ->name('lesson-planner.generate');
+        Route::post('/lesson-planner/{entry}/presentation', [LessonPlannerController::class, 'generatePresentation'])
+            ->name('lesson-planner.presentation');
+        Route::post('/lesson-planner/{entry}/quiz', [LessonPlannerController::class, 'generateQuiz'])
+            ->name('lesson-planner.quiz');
 
         Route::get('/attendance', [TeacherAttendanceController::class, 'index'])
             ->middleware('permission:attendance.view')
